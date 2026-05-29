@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Admin - Laporan Laba Rugi</title>
+
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCsc6UTr1vwqSqm5-KLkzcI3_HDzAQoCsk",
+            authDomain: "toko-zaid-online.firebaseapp.com",
+            databaseURL: "https://toko-zaid-online-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "toko-zaid-online",
+            storageBucket: "toko-zaid-online.firebasestorage.app",
+            messagingSenderId: "284711161047",
+            appId: "1:284711161047:web:01c05974bc39543aaf7492",
+            measurementId: "G-5RBSMVS68C"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+    </script>
+
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 15px; background-color: #f5f6fa; }
+        h2, h3 { text-align: center; color: #8e44ad; }
+        .container { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .form-group { margin-bottom: 12px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-size: 16px; }
+        #reader-admin { width: 100%; background: #000; border-radius: 10px; overflow: hidden; margin-bottom: 15px; display: none; }
+        button { width: 100%; padding: 12px; background-color: #8e44ad; color: white; border: none; border-radius: 5px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-scan { background-color: #3498db; }
+        .btn-Simpan { background-color: #2ecc71; }
+        .btn-hapus-item { background-color: #e74c3c; color: white; border: none; padding: 6px 10px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 12px; }
+        .btn-edit-stok { background-color: #f39c12; color: white; border: none; padding: 6px 10px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 12px; margin-right: 4px; }
+        
+        .grid-keuangan { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .box-uang { padding: 15px; border-radius: 8px; text-align: center; color: white; font-weight: bold; }
+        .bg-pendapatan { background-color: #2ecc71; }
+        .bg-pengeluaran { background-color: #e74c3c; }
+        .bg-laba { background-color: #3498db; grid-column: span 2; font-size: 18px; border: 2px solid #2980b9; }
+        .bg-saldo { background-color: #f39c12; grid-column: span 2; }
+
+        .table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 10px; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 500px; }
+        table, th, td { border: 1px solid #ddd; }
+        th, td { padding: 10px; text-align: left; }
+        th { background-color: #8e44ad; color: white; position: sticky; top: 0; }
+        .txt-masuk { color: #2ecc71; font-weight: bold; }
+        .txt-keluar { color: #e74c3c; font-weight: bold; }
+        .stok-kritis { background-color: #fff0f0; }
+        
+        .login-box { max-width: 350px; margin: 80px auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.15); text-align: center; }
+        .hidden { display: none !important; }
+        .canvas-container { position: relative; width: 100%; height: 260px; }
+        .filter-box { background: #e8e8f3; padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #dcdce9; }
+        .grup-aksi { display: flex; align-items: center; }
+    </style>
+</head>
+<body>
+
+    <div id="kotak-login" class="login-box">
+        <h2 style="color: #34495e; margin-bottom: 5px;">🔒 LOGIN ADMIN</h2>
+        <p style="color: #7f8c8d; font-size: 14px; margin-bottom: 20px;">Masukkan password untuk membuka panel</p>
+        <div class="form-group" style="text-align: left;">
+            <label>Password Akun:</label>
+            <input type="password" id="input_password" placeholder="Ketik password disini...">
+        </div>
+        <button style="background-color: #34495e;" onclick="cekLogin()">MASUK SYSTEM</button>
+        <button style="background-color: #7f8c8d; font-size: 14px; margin-top: 8px;" onclick="window.location.href='index.html'">⬅️ KEMBALI KE KASIR</button>
+    </div>
+
+    <div id="konten-admin" class="hidden">
+        <h2>⚙️ PANEL ADMIN TOKO</h2>
+        <button style="background-color: #34495e; margin-bottom: 15px;" onclick="window.location.href='index.html'">⬅️ KEMBALI KE KASIR</button>
+        <button style="background-color: #7f8c8d; margin-bottom: 15px; padding: 8px; font-size: 14px;" onclick="logoutAdmin()">🔒 KUNCI PANEL (LOGOUT)</button>
+        
+        <div class="container">
+            <h3>📈 Laporan Laba Rugi & Arus Kas</h3>
+            
+            <div class="filter-box">
+                <label style="color: #8e44ad; margin-bottom: 3px;">📅 Pilih Periode Laporan:</label>
+                <select id="filter_periode" onchange="prosesUlangDataDanGrafik()" style="border: 2px solid #8e44ad; font-weight: bold; color: #8e44ad;">
+                    <option value="hari">Hari Ini (Real-time)</option>
+                    <option value="bulan">Bulan Ini</option>
+                    <option value="tahun">Tahun Ini</option>
+                    <option value="semua">Semua Riwayat (Total)</option>
+                </select>
+            </div>
+
+            <div class="grid-keuangan">
+                <div class="box-uang bg-laba">
+                    🔥 KEUNTUNGAN BERSIH (PROFIT)<br>
+                    <span id="total-laba" style="font-size: 22px;">Rp 0</span>
+                </div>
+
+                <div class="box-uang bg-pendapatan">
+                    Omzet Kotor<br>
+                    <span id="total-pendapatan">Rp 0</span>
+                </div>
+
+                <div class="box-uang bg-pengeluaran">
+                    Pengeluaran Ops<br>
+                    <span id="total-pengeluaran">Rp 0</span>
+                </div>
+
+                <div class="box-uang bg-saldo">
+                    Sisa Saldo Kas Laci<br>
+                    <span id="total-saldo">Rp 0</span>
+                </div>
+
+                <div class="box-uang bg-saldo" style="background-color: #16a085;">
+                    Jumlah Produk Gudang<br>
+                    <span id="total-produk">0</span>
+                </div>
+            </div>
+                
+            <details>
+                <summary style="font-weight: bold; color: #8e44ad; cursor: pointer; text-align: center;">+ Catat Pengeluaran Operasional Toko Manual</summary>
+                <div style="margin-top: 15px;">
+                    <div class="form-group">
+                        <label>Jenis Log:</label>
+                        <select id="kas_jenis">
+                            <option value="Keluar">Pengeluaran (Beli Plastik, Listrik, Sewa, dll)</option>
+                            <option value="Masuk">Pendapatan Lain Diluar Penjualan</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Keterangan:</label>
+                        <input type="text" id="kas_ket" placeholder="Contoh: Beli Token Listrik Toko">
+                    </div>
+                    <div class="form-group">
+                        <label>Nominal (Rp):</label>
+                        <input type="text" id="kas_nominal" placeholder="Contoh: 50.000" oninput="formatInputRibuan(this)">
+                    </div>
+                    <button class="btn-Simpan" onclick="catatKeuanganManual()">Simpan Catatan Uang</button>
+                </div>
+            </details>
+        </div>
+
+        <div class="container">
+            <h3>📊 Grafik Produk Terlaris</h3>
+            <div class="canvas-container">
+                <canvas id="grafikTerlaris"></canvas>
+            </div>
+        </div>
+
+        <div class="container">
+            <h3>📦 Input Stok & Harga Modal</h3>
+            <div id="reader-admin"></div>
+            <button class="btn-scan" id="btn-kamera-admin" onclick="mulaiScanAdmin()">SCAN BARCODE PRODUK BARU</button>
+            <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
+
+            <div class="form-group">
+                <label>Nomor Barcode:</label>
+                <input type="text" id="admin_barcode" placeholder="Scan atau ketik barcode">
+            </div>
+            <div class="form-group">
+                <label>Nama Barang:</label>
+                <input type="text" id="admin_nama" placeholder="Contoh: Keripik Singkong">
+            </div>
+            <div class="form-group">
+                <label>Harga Modal / Beli dari Supplier (Rp):</label>
+                <input type="tel" id="admin_modal" placeholder="Contoh: 7.000 (Penting untuk hitung laba bersih)" oninput="formatInputRibuan(this)">
+            </div>
+            <div class="form-group">
+                <label>Harga Jual Ke Pelanggan (Rp):</label>
+                <input type="tel" id="admin_harga" placeholder="Contoh: 10.000" oninput="formatInputRibuan(this)">
+            </div>
+            <div class="form-group">
+                <label>Jumlah Stok Masuk:</label>
+                <input type="number" id="admin_stok" placeholder="Contoh: 50">
+            </div>
+            <button onclick="simpanProdukBaru()" style="background-color: #2ecc71;">💾 SIMPAN DATA KE GUDANG</button>
+        </div>
+
+        <div class="container">
+            <h3>📝 Riwayat Transaksi Uang (Buku Kas)</h3>
+            <div class="table-responsive">
+                <table id="tabelKeuangan">
+                    <thead>
+                        <tr>
+                            <th>Waktu</th>
+                            <th>Keterangan</th>
+                            <th>Jenis</th>
+                            <th>Nominal</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <button style="background-color: #e74c3c; padding: 6px; font-size: 12px; margin-top: 10px;" onclick="hapusRiwayatUang()">Reset Buku Kas</button>
+        </div>
+
+        <div class="container">
+            <h3>📊 Semua Stok Gudang</h3>
+            <div class="table-responsive">
+                <table id="tabelStok">
+                    <thead>
+                        <tr>
+                            <th>Barcode</th>
+                            <th>Nama Barang</th>
+                            <th>H. Modal</th>
+                            <th>H. Jual</th>
+                            <th>Stok</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const PASSWORD_ADMIN_BENAR = "Dermaga69biru"; 
+
+    let databaseBarang = {};
+    let riwayatKeuangan = [];
+    let html5QrcodeScanner = null;
+    let miGrafik = null; 
+
+    function ambilDataFirebase() {
+        db.ref("gudang_stok").on("value", (snapshot) => {
+            databaseBarang = snapshot.val() || {};
+            tampilkanTabelStok();
+        });
+
+        db.ref("buku_kas").on("value", (snapshot) => {
+            riwayatKeuangan = [];
+            snapshot.forEach((child) => {
+                riwayatKeuangan.push(child.val());
+            });
+            prosesUlangDataDanGrafik();
+        });
+    }
+
+    function formatInputRibuan(input) {
+        let nilaiMurni = input.value.replace(/[^0-9]/g, "");
+        if (nilaiMurni === "") {
+            input.value = "";
+            return;
+        }
+        input.value = parseInt(nilaiMurni).toLocaleString("id-ID");
+    }
+
+    function cekLogin() {
+        const inputPass = document.getElementById("input_password").value;
+        if (inputPass === PASSWORD_ADMIN_BENAR) {
+            document.getElementById("kotak-login").classList.add("hidden");
+            document.getElementById("konten-admin").classList.remove("hidden");
+            prosesUlangDataDanGrafik();
+            tampilkanTabelStok();
+            sessionStorage.setItem("admin_login_status", "true");
+        } else {
+            alert("Password Salah!");
+            document.getElementById("input_password").value = "";
+        }
+    }
+
+    if (sessionStorage.getItem("admin_login_status") === "true") {
+        document.getElementById("kotak-login").classList.add("hidden");
+        document.getElementById("konten-admin").classList.remove("hidden");
+        setTimeout(() => {
+            prosesUlangDataDanGrafik();
+            tampilkanTabelStok();
+        }, 100);
+    }
+
+    function logoutAdmin() {
+        sessionStorage.removeItem("admin_login_status");
+        document.getElementById("input_password").value = "";
+        document.getElementById("konten-admin").classList.add("hidden");
+        document.getElementById("kotak-login").classList.remove("hidden");
+    }
+
+    function prosesUlangDataDanGrafik() {
+        const tipeFilter = document.getElementById("filter_periode").value;
+        
+        let now = new Date();
+        let d = now.getDate();
+        let m = now.getMonth() + 1;
+        let y = now.getFullYear();
+
+        let formatHariIniStr = `${d}/${m}/${y}`;
+        let formatBulanIniStr = `/${m}/${y}`;
+        let formatTahunIniStr = `/${y}`;
+
+        let totalMasuk = 0, totalKeluar = 0, totalLabaBersih = 0;
+        let dataProdukTerjual = {};
+        let listRiwayatDifilter = [];
+
+        riwayatKeuangan.forEach(log => {
+            let lolosFilter = false;
+            let tglId = log.tanggalId ? log.tanggalId.trim() : "";
+
+            let tglIdNormal = tglId.replace(/-/g, "/");
+            tglIdNormal = tglIdNormal.split('/').map(num => parseInt(num) || num).join('/');
+
+            if (tipeFilter === "semua") {
+                lolosFilter = true;
+            } else if (tipeFilter === "hari" && tglIdNormal === formatHariIniStr) {
+                lolosFilter = true;
+            } else if (tipeFilter === "bulan" && tglIdNormal.includes(formatBulanIniStr)) {
+                lolosFilter = true;
+            } else if (tipeFilter === "tahun" && tglIdNormal.endsWith(formatTahunIniStr)) {
+                lolosFilter = true;
+            }
+
+            if (lolosFilter) {
+                listRiwayatDifilter.push(log);
+                
+                if (log.jenis === "Masuk") totalMasuk += log.nominal;
+                else totalKeluar += log.nominal;
+
+                if (log.jenis === "Masuk" && log.labaPcs !== undefined) {
+                    totalLabaBersih += log.labaPcs;
+                }
+
+                if (log.jenis === "Masuk" && log.keterangan && log.keterangan.startsWith("Penjualan ")) {
+                    let teks = log.keterangan.replace("Penjualan ", "");
+                    let posisiKurung = teks.lastIndexOf(" (");
+                    if (posisiKurung !== -1) {
+                        let namaBarang = teks.substring(0, posisiKurung).trim();
+                        let sisaTeks = teks.substring(posisiKurung);
+                        let qty = parseInt(sisaTeks.replace(/[^0-9]/g, '')) || 1;
+                        dataProdukTerjual[namaBarang] = (dataProdukTerjual[namaBarang] || 0) + qty;
+                    }
+                }
+            }
+        });
+
+        totalLabaBersih = totalLabaBersih - totalKeluar;
+        let saldo = totalMasuk - totalKeluar;
+
+        document.getElementById("total-pendapatan").innerText = "Rp " + totalMasuk.toLocaleString('id-ID');
+        document.getElementById("total-pengeluaran").innerText = "Rp " + totalKeluar.toLocaleString('id-ID');
+        document.getElementById("total-saldo").innerText = "Rp " + saldo.toLocaleString('id-ID');
+        
+        let elemenLaba = document.getElementById("total-laba");
+        elemenLaba.innerText = "Rp " + totalLabaBersih.toLocaleString('id-ID');
+        if (totalLabaBersih < 0) { elemenLaba.style.color = "#ff4d4d"; } else { elemenLaba.style.color = "white"; }
+
+        const tbody = document.querySelector("#tabelKeuangan tbody");
+        tbody.innerHTML = "";
+        [...listRiwayatDifilter].reverse().forEach(log => {
+            let row = document.createElement("tr");
+            let kelasWarna = log.jenis === "Masuk" ? "txt-masuk" : "txt-keluar";
+            let simbol = log.jenis === "Masuk" ? "+" : "-";
+            row.innerHTML = `<td><span style="font-size:11px;color:#7f8c8d;">${log.tanggalId || ''}</span><br>${log.waktu}</td><td>${log.keterangan}</td><td class="${kelasWarna}">${log.jenis}</td><td class="${kelasWarna}">${simbol} Rp ${log.nominal.toLocaleString('id-ID')}</td>`;
+            tbody.appendChild(row);
+        });
+
+        let urutProduk = Object.entries(dataProdukTerjual).sort((a,b) => b[1] - a[1]);
+        let labelsX = urutProduk.map(item => item[0]);
+        let dataY = urutProduk.map(item => item[1]);
+        
+        const canvas = document.getElementById('grafikTerlaris');
+        if (!canvas) return;
+
+        const ctx = canvas.getContext('2d');
+        if (miGrafik) { miGrafik.destroy(); }
+        if (labelsX.length === 0) { labelsX = ["Tidak ada penjualan"]; dataY = [0]; }
+
+        miGrafik = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labelsX,
+                datasets: [{
+                    label: 'Terjual (pcs)',
+                    data: dataY,
+                    backgroundColor: 'rgba(142, 68, 173, 0.7)',
+                    borderColor: 'rgba(142, 68, 173, 1)',
+                    borderWidth: 1,
+                    borderRadius: 5
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+    }
+
+    function catatKeuanganManual() {
+        const jenis = document.getElementById("kas_jenis").value;
+        const keterangan = document.getElementById("kas_ket").value;
+        let stringNominal = document.getElementById("kas_nominal").value.replace(/[^0-9]/g, "");
+        const nominal = parseInt(stringNominal);
+        
+        if (!keterangan || isNaN(nominal)) { alert("Isi data dengan lengkap!"); return; }
+
+        let tgl = new Date();
+        let formatHariIni = `${tgl.getDate()}/${tgl.getMonth() + 1}/${tgl.getFullYear()}`;
+        let waktuSkarang = tgl.toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'});
+        
+        db.ref("buku_kas").push({
+            tanggalId: formatHariIni,
+            waktu: waktuSkarang,
+            keterangan: keterangan,
+            jenis: jenis,
+            nominal: nominal
+        });
+        
+        document.getElementById("kas_ket").value = "";
+        document.getElementById("kas_nominal").value = "";
+        alert("Berhasil mencatat keuangan!");
+    }
+
+    function hapusRiwayatUang() {
+        if (confirm("Hapus semua riwayat catatan buku kas?")) {
+            riwayatKeuangan = [];
+            db.ref("buku_kas").remove();
+            prosesUlangDataDanGrafik();
+        }
+    }
+
+    function tampilkanTabelStok() {
+        const tbody = document.querySelector("#tabelStok tbody");
+        tbody.innerHTML = "";
+
+        document.getElementById("total-produk").innerText = Object.keys(databaseBarang).length;
+
+        for (let barcode in databaseBarang) {
+            let produk = databaseBarang[barcode];
+            let modalBarang = produk.modal || 0; 
+            let hargaBarang = produk.harga || 0;
+            let stokBarang = produk.stok !== undefined ? produk.stok : 0;
+            let namaBarang = produk.nama || "Tanpa Nama";
+            
+            let row = document.createElement("tr");
+            
+            if (stokBarang <= 5) {
+                row.classList.add("stok-kritis");
+            }
+
+            row.innerHTML = `
+                <td>${barcode}</td>
+                <td><strong>${namaBarang}</strong></td>
+                <td>Rp ${modalBarang.toLocaleString('id-ID')}</td>
+                <td>Rp ${hargaBarang.toLocaleString('id-ID')}</td>
+                <td style="color:${stokBarang <= 5 ? 'red' : 'black'}; font-weight:bold;">
+                    ${stokBarang} pcs ${stokBarang <= 5 ? '⚠️' : ''}
+                </td>
+                <td>
+                    <div class="grup-aksi">
+                        <button class="btn-edit-stok" onclick="cepatEditStok('${barcode}')">📝 Edit Data</button>
+                        <button class="btn-hapus-item" onclick="hapusSatuBarang('${barcode}')">Hapus</button>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(row);
+        }
+    }
+
+    function cepatEditStok(barcode) {
+        let produkSaatIni = databaseBarang[barcode];
+        
+        if (!produkSaatIni) {
+            alert("Data produk tidak ditemukan!");
+            return;
+        }
+
+        document.getElementById("admin_barcode").value = barcode;
+        document.getElementById("admin_nama").value = produkSaatIni.nama || "";
+        
+        let modalLama = produkSaatIni.modal || 0;
+        let hargaLama = produkSaatIni.harga || 0;
+        
+        document.getElementById("admin_modal").value = modalLama.toLocaleString('id-ID');
+        document.getElementById("admin_harga").value = hargaLama.toLocaleString('id-ID');
+        document.getElementById("admin_stok").value = produkSaatIni.stok !== undefined ? produkSaatIni.stok : 0;
+
+        document.getElementById("admin_barcode").scrollIntoView({ 
+            behavior: 'smooth', 
+            block: 'center' 
+        });
+        
+        alert(`Data "${produkSaatIni.nama}" dimuat di atas. Silakan ubah Stok, Modal, atau Harga Jual lalu klik SIMPAN.`);
+    }
+
+    function hapusSatuBarang(barcode) {
+        let namaBarang = databaseBarang[barcode].nama;
+        if (confirm(`Apakah Anda yakin ingin menghapus produk "${namaBarang}"?`)) {
+            db.ref("gudang_stok/" + barcode).remove().then(() => {
+                alert("Produk berhasil dihapus!");
+            });
+        }
+    }
+
+    function mulaiScanAdmin() {
+        const areaScanner = document.getElementById("reader-admin");
+        const btnKamera = document.getElementById("btn-kamera-admin");
+        
+        if (!html5QrcodeScanner) {
+            html5QrcodeScanner = new Html5Qrcode("reader-admin");
+        }
+        
+        // Memeriksa status scan dari library html5-qrcode secara akurat
+        if (!html5QrcodeScanner.isScanning) {
+            areaScanner.style.display = "block";
+            btnKamera.innerText = "TUTUP KAMERA";
+            
+            html5QrcodeScanner.start(
+                { facingMode: "environment" }, 
+                { fps: 10, qrbox: { width: 250, height: 250 } }, 
+                onScanSuccess
+            ).catch(err => {
+                console.error("Gagal memulai kamera:", err);
+                alert("Gagal mengakses kamera. Pastikan izin kamera sudah diaktifkan.");
+                areaScanner.style.display = "none";
+                btnKamera.innerText = "SCAN BARCODE PRODUK BARU";
+            });
+        } else { 
+            matikanKamera(); 
+        }
+    }
+
+    function matikanKamera() {
+        const areaScanner = document.getElementById("reader-admin");
+        const btnKamera = document.getElementById("btn-kamera-admin");
+
+        if (html5QrcodeScanner && html5QrcodeScanner.isScanning) {
+            html5QrcodeScanner.stop().then(() => {
+                areaScanner.style.display = "none";
+                btnKamera.innerText = "SCAN BARCODE PRODUK BARU";
+            }).catch(err => console.log("Gagal stop kamera:", err));
+        } else {
+            areaScanner.style.display = "none";
+            btnKamera.innerText = "SCAN BARCODE PRODUK BARU";
+        }
+    }
+
+    function onScanSuccess(decodedText) {
+        let cleanBarcode = decodedText.trim();
+        document.getElementById("admin_barcode").value = cleanBarcode;
+        
+        if (databaseBarang[cleanBarcode]) {
+            document.getElementById("admin_nama").value = databaseBarang[cleanBarcode].nama || "";
+            let modalLama = databaseBarang[cleanBarcode].modal || 0;
+            let hargaLama = databaseBarang[cleanBarcode].harga || 0;
+            
+            document.getElementById("admin_modal").value = modalLama.toLocaleString('id-ID');
+            document.getElementById("admin_harga").value = hargaLama.toLocaleString('id-ID');
+            document.getElementById("admin_stok").value = databaseBarang[cleanBarcode].stok !== undefined ? databaseBarang[cleanBarcode].stok : 0;
+        }
+        
+        matikanKamera();
+    }
+
+    function simpanProdukBaru() {
+        const barcode = document.getElementById("admin_barcode").value.trim();
+        const nama = document.getElementById("admin_nama").value.trim();
+        
+        let stringModal = document.getElementById("admin_modal").value.replace(/[^0-9]/g, "");
+        let stringHarga = document.getElementById("admin_harga").value.replace(/[^0-9]/g, "");
+        
+        const modal = parseInt(stringModal) || 0;
+        const harga = parseInt(stringHarga);
+        const stok = parseInt(document.getElementById("admin_stok").value);
+
+        if (!barcode || !nama || !harga || isNaN(stok)) { 
+            alert("Isi semua formulir dengan benar!"); 
+            return; 
+        }
+
+        db.ref("gudang_stok/" + barcode).set({
+            barcode: barcode,
+            nama: nama,
+            modal: modal,
+            harga: harga,
+            stok: stok
+        }).then(() => {
+            alert("✅ Data produk berhasil disimpan ke Gudang & Sinkron Kasir!");
+            
+            document.getElementById("admin_barcode").value = "";
+            document.getElementById("admin_nama").value = "";
+            document.getElementById("admin_modal").value = "";
+            document.getElementById("admin_harga").value = "";
+            document.getElementById("admin_stok").value = "";
+        }).catch((error) => {
+            alert("❌ Gagal menyimpan: " + error.message);
+        });
+    }
+
+    ambilDataFirebase();
+</script>
+</body>
+</html>
